@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <title>Ocean Chat Pro 🐬</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            font-family: 'Segoe UI', 'Helvetica Neue', sans-serif;
+            background-color: #004d73; /* Cor de fundo para evitar flashes brancos */
+            overflow: hidden;
+            position: fixed; /* Previne scroll elástico no iOS */
+        }
+
+        /* TELA DE AUTENTICAÇÃO */
+        #auth-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #0288d1 0%, #004d73 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .auth-card {
+            background: rgba(255,255,255,0.96);
+            padding: 30px 25px;
+            border-radius: 30px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.3);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .auth-tabs { display: flex; gap: 12px; margin-bottom: 25px; border-bottom: 2px solid #b3e5fc; }
+        .tab-btn { flex: 1; background: none; border: none; padding: 10px; font-size: 1.1rem; font-weight: bold; color: #0288d1; cursor: pointer; }
+        .tab-btn.active { color: #01579b; border-bottom: 3px solid #03a9f4; }
+        .auth-form { display: flex; flex-direction: column; gap: 14px; }
+        .auth-card input { width: 100%; padding: 14px; border: 2px solid #e1f5fe; border-radius: 30px; outline: none; font-size: 16px; }
+        .auth-btn { width: 100%; padding: 14px; background: #0288d1; color: white; border: none; border-radius: 40px; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .auth-error { color: #d32f2f; background: #ffebee; border-radius: 20px; padding: 8px; font-size: 13px; margin-top: 8px; }
+
+        /* APP DE CHAT FULL SCREEN */
+        #chat-app {
+            display: flex;
+            flex-direction: column;
+            height: 100%; /* Ocupa toda a altura disponível */
+            width: 100%;
+            background-color: #e0f7fa;
+            padding-top: env(safe-area-inset-top); /* Suporte para Notch/Câmera em full screen */
+        }
+
+        header {
+            background: linear-gradient(95deg, #0288d1, #00acc1);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .avatar { font-size: 30px; background: rgba(255,255,255,0.2); border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; }
+        .header-info h1 { margin: 0; font-size: 1.1rem; }
+        .header-info span { font-size: 11px; color: #b3e5fc; }
+        .logout-btn { background: rgba(255,255,255,0.2); border: none; color: white; font-size: 1.2rem; cursor: pointer; border-radius: 50%; width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; }
+
+        /* Barra de Emojis */
+        .sea-creatures-bar {
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 15px;
+            overflow-x: auto;
+            border-bottom: 1px solid #81d4fa;
+            flex-shrink: 0;
+        }
+        .creature-group { display: flex; gap: 8px; background: #e1f5fe; padding: 5px 12px; border-radius: 40px; }
+        .emoji-btn { font-size: 1.5rem; cursor: pointer; border: none; background: none; }
+
+        /* Mensagens */
+        #messages {
+            flex: 1; /* Esta parte cresce para ocupar o espaço central */
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(to bottom, #d4ecfb, #ffffff);
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 10px 16px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .user { background: #03a9f4; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .bot { background: white; color: #1e2a3a; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #b2ebf2; }
+        .msg-author { display: block; font-size: 10px; font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
+        .msg-time { font-size: 9px; display: block; text-align: right; margin-top: 4px; opacity: 0.6; }
+
+        /* Rodapé de Entrada */
+        .input-area {
+            background: white;
+            padding: 10px 15px calc(10px + env(safe-area-inset-bottom)); /* Espaço extra para barras de navegação do Android/iOS */
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-top: 1px solid #b3e5fc;
+            flex-shrink: 0;
+        }
+        #user-input { flex: 1; padding: 12px 18px; border: 2px solid #e1f5fe; border-radius: 25px; outline: none; font-size: 16px; }
+        .send-btn { background: #03a9f4; color: white; border: none; width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+        /* Modal Emojis */
+        .emoji-picker-modal {
+            position: absolute;
+            bottom: 70px;
+            left: 10px;
+            right: 10px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 15px;
+            z-index: 200;
+            display: none;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+        }
+        .emoji-picker-modal span { font-size: 1.8rem; text-align: center; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen">
+    <div class="auth-card">
+        <div style="font-size: 50px;">🐙🌊</div>
+        <h2>Oceano Social</h2>
+        <div class="auth-tabs">
+            <button class="tab-btn active" id="tab-login-btn">Entrar</button>
+            <button class="tab-btn" id="tab-register-btn">Criar conta</button>
+        </div>
+        <div id="login-form" class="auth-form">
+            <input type="email" id="login-email" placeholder="E-mail">
+            <input type="password" id="login-pass" placeholder="Senha">
+            <button class="auth-btn" id="do-login-btn">Mergulhar 🌊</button>
+            <div id="login-error" class="auth-error" style="display:none;"></div>
+        </div>
+        <div id="register-form" class="auth-form" style="display:none;">
+            <input type="text" id="reg-nick" placeholder="Apelido">
+            <input type="email" id="reg-email" placeholder="E-mail">
+            <input type="password" id="reg-pass" placeholder="Senha">
+            <button class="auth-btn" id="do-register-btn">Começar 🐬</button>
+            <div id="reg-error" class="auth-error" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<div id="chat-app" style="display: none;">
+    <header>
+        <div class="header-left">
+            <div class="avatar">🐋</div>
+            <div class="header-info">
+                <h1>Aquário Global</h1>
+                <span id="user-display">Conectando...</span>
+            </div>
+        </div>
+        <button class="logout-btn" id="logout-btn">🚪</button>
+    </header>
+
+    <div class="sea-creatures-bar">
+        <div class="creature-group">
+            <button class="emoji-btn" onclick="addEmoji('🐬')">🐬</button>
+            <button class="emoji-btn" onclick="addEmoji('🦈')">🦈</button>
+            <button class="emoji-btn" onclick="addEmoji('🐙')">🐙</button>
+        </div>
+        <button id="showEmojiPickerBtn" style="background: #e1f5fe; border: none; border-radius: 20px; padding: 5px 15px; font-weight: bold; color: #0288d1;">+ Emojis</button>
+    </div>
+
+    <div id="emoji-picker" class="emoji-picker-modal">
+        <span>🐟</span><span>🐠</span><span>🐡</span><span>🐙</span><span>🦑</span><span>🐬</span>
+        <span>🐋</span><span>🦈</span><span>🐢</span><span>🐚</span><span>🌊</span><span>🦀</span>
+        <span>🦞</span><span>🦐</span><span>🐧</span><span>🐳</span><span>🧜‍♀️</span><span>⚓</span>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="input-area">
+        <input type="text" id="user-input" placeholder="Sua mensagem..." autocomplete="off">
+        <button class="send-btn" onclick="sendMessage()">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path>
+            </svg>
+        </button>
+    </div>
+</div>
+
+<script>
+    /* TODA A LÓGICA DE SERVIDOR E DADOS QUE CRIAMOS FOI MANTIDA ABAIXO */
+    const STORAGE_KEYS = { MESSAGES: 'ocean_chat_messages_v2', USERS: 'ocean_users_db' };
+    let currentUser = null;
+    let allMessages = [];
+
+    function saveMessagesToServer() { localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(allMessages)); }
+    
+    function loadMessagesFromServer() {
+        const stored = localStorage.getItem(STORAGE_KEYS.MESSAGES);
+        allMessages = stored ? JSON.parse(stored) : [{
+            id: 1, text: "Bem-vindos ao recife digital! 🌊", sender: 'bot', authorName: 'Guia do Mar', timestamp: Date.now()
+        }];
+    }
+
+    function addMessageToServer(text, sender, authorName) {
+        const newMsg = { id: Date.now(), text, sender, authorName, timestamp: Date.now() };
+        allMessages.push(newMsg);
+        saveMessagesToServer();
+        return newMsg;
+    }
+
+    function renderAllMessages() {
+        const container = document.getElementById('messages');
+        container.innerHTML = '';
+        allMessages.forEach(msg => {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', msg.sender);
+            const date = new Date(msg.timestamp);
+            const timeStr = `${date.getHours()}:${date.getMinutes().toString().padStart(2,'0')}`;
+            msgDiv.innerHTML = `<span class="msg-author">${msg.authorName}</span>${msg.text}<span class="msg-time">${timeStr}</span>`;
+            container.appendChild(msgDiv);
+        });
+        container.scrollTop = container.scrollHeight;
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('user-input');
+        const text = input.value.trim();
+        if (!text || !currentUser) return;
+
+        addMessageToServer(text, 'user', currentUser.nickname);
+        renderAllMessages();
+        input.value = "";
+        
+        // Simulação de resposta do Bot
+        setTimeout(() => {
+            addMessageToServer("Glub glub! Recebido! 🐠", 'bot', 'Guia do Mar');
+            renderAllMessages();
+        }, 1000);
+    }
+
+    // LÓGICA DE USUÁRIOS
+    function initUserDatabase() { if(!localStorage.getItem(STORAGE_KEYS.USERS)) localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([])); }
+    
+    function handleLogin() {
+        const email = document.getElementById('login-email').value;
+        const pass = document.getElementById('login-pass').value;
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
+        const user = users.find(u => u.email === email && u.password === pass);
+        
+        if(user) {
+            currentUser = user;
+            sessionStorage.setItem('ocean_current_session', JSON.stringify(user));
+            startApp();
+        } else {
+            document.getElementById('login-error').innerText = "Dados incorretos! 🌊";
+            document.getElementById('login-error').style.display = 'block';
+        }
+    }
+
+    function handleRegister() {
+        const nick = document.getElementById('reg-nick').value;
+        const email = document.getElementById('reg-email').value;
+        const pass = document.getElementById('reg-pass').value;
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS));
+
+        if(users.find(u => u.email === email)) return alert("E-mail já existe!");
+        
+        const newUser = { nickname: nick, email, password: pass };
+        users.push(newUser);
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+        currentUser = newUser;
+        startApp();
+    }
+
+    function startApp() {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('chat-app').style.display = 'flex';
+        document.getElementById('user-display').innerText = `🐚 ${currentUser.nickname}`;
+        loadMessagesFromServer();
+        renderAllMessages();
+    }
+
+    function addEmoji(emoji) {
+        document.getElementById('user-input').value += emoji;
+        document.getElementById('user-input').focus();
+    }
+
+    // Inicialização e Eventos
+    initUserDatabase();
+    document.getElementById('do-login-btn').addEventListener('click', handleLogin);
+    document.getElementById('do-register-btn').addEventListener('click', handleRegister);
+    document.getElementById('tab-login-btn').addEventListener('click', () => {
+        document.getElementById('login-form').style.display = 'flex';
+        document.getElementById('register-form').style.display = 'none';
+        document.getElementById('tab-login-btn').classList.add('active');
+        document.getElementById('tab-register-btn').classList.remove('active');
+    });
+    document.getElementById('tab-register-btn').addEventListener('click', () => {
+        document.getElementById('login-form').style.display = 'none';
+        document.getElementById('register-form').style.display = 'flex';
+        document.getElementById('tab-register-btn').classList.add('active');
+        document.getElementById('tab-login-btn').classList.remove('active');
+    });
+    document.getElementById('logout-btn').addEventListener('click', () => {
+        sessionStorage.clear();
+        location.reload();
+    });
+    document.getElementById('showEmojiPickerBtn').addEventListener('click', () => {
+        const picker = document.getElementById('emoji-picker');
+        picker.style.display = picker.style.display === 'grid' ? 'none' : 'grid';
+    });
+    document.querySelectorAll('#emoji-picker span').forEach(s => {
+        s.addEventListener('click', () => {
+            addEmoji(s.innerText);
+            document.getElementById('emoji-picker').style.display = 'none';
+        });
+    });
+
+    // Auto-login se houver sessão
+    const saved = sessionStorage.getItem('ocean_current_session');
+    if(saved) { currentUser = JSON.parse(saved); startApp(); }
+</script>
+</body>
+</html>
